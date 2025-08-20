@@ -12,6 +12,7 @@
  */
 
 // Checks if the server's PHP version is compatible with OpenEMR:
+    ini_set('display_errors',false);
 require_once(__DIR__ . "/../src/Common/Compatibility/Checker.php");
 $response = OpenEMR\Common\Compatibility\Checker::checkPhpVersion();
 if ($response !== true) {

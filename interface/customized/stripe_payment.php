@@ -19,6 +19,59 @@ $pid=isset($_POST['pid'])?$_POST['pid']:'';
 $pat_data=sqlQuery("SELECT concat(fname,' ',mname,' ',lname) as patient_name, email,stripe_customer_id,stripe_payment_id,DOB,city,state,street,postal_code,country_code FROM patient_data WHERE pid=".$pid."");
 $email_id=isset($pat_data['email'])&&$pat_data['email']!=''?$pat_data['email']:'';
 $patname=$pat_data['patient_name']; 
+
+// Function to get provider's connected account
+function getProviderConnectedAccount($pid, $secret_id) {
+    // Get latest provider ID from patient's appointments
+    $sql = "SELECT encounter FROM billing WHERE pid = ? ORDER BY id DESC LIMIT 1";
+$stmt = sqlStatement($sql, array($pid));
+$row = sqlFetchArray($stmt);
+$latestEncounter = $row['encounter'];
+$sql2 = "SELECT provider_id FROM form_encounter WHERE encounter = ?";
+$stmt2 = sqlStatement($sql2, array($latestEncounter));
+$row2 = sqlFetchArray($stmt2);
+$providerId = $row2['provider_id'];
+$sql = "SELECT google_signin_email FROM users WHERE id = ?";
+$row = sqlQuery($sql, array($providerId)); 
+$search_email = $row['google_signin_email'];
+    if (!$row || !$row['google_signin_email']) {
+        return null;
+    }
+    
+    $search_email = $row['google_signin_email'];
+    
+    // Find connected account by email
+    $curl = curl_init();
+    curl_setopt_array($curl, array(
+        CURLOPT_URL => 'https://api.stripe.com/v1/accounts?limit=100',
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_SSL_VERIFYHOST => 0,
+        CURLOPT_SSL_VERIFYPEER => 0,    
+        CURLOPT_CUSTOMREQUEST => 'GET',
+        CURLOPT_HTTPHEADER => array(
+            'Authorization: Bearer ' . $secret_id
+        ),
+    ));
+    
+    $response = curl_exec($curl);
+    $result = json_decode($response, true);
+    curl_close($curl);
+    
+    if (isset($result['data'])) {
+        foreach ($result['data'] as $account) {
+            if (isset($account['email']) && $account['email'] === $search_email) {
+                return array(
+                    'account_id' => $account['id'],
+                    'account_type' => $account['type'],
+                    'email' => $search_email
+                );
+            }
+        }
+    }
+    
+    return null;
+}
+
 function send_mail($email,$patient_name,$auth_pass1,$content) {    
     $subject="Your Payment Receipt";    
     $pdf = new mPDF();
@@ -109,38 +162,56 @@ if(isset($_GET['make_payment']))
     
     //$secret_id='sk_test_51O3CpYSACOB5Y1cJ5vP8LlPHftgSWoBQSzieJV2vOEZ4mdLZjQaKhTXz3TJSZa2Sk7xr2VBVWDlbGjpjSBUoAkTj00oFGcEd6p';
     $fees = !empty($_POST['amount']) ? $_POST['amount'] : 0;
-    $amount = $fees * 100;
+    $amount = $fees;
     $customer_id=$pat_data['stripe_customer_id'];
     $paymentMethodId=$pat_data['stripe_payment_id'];
     $output=[];
+    
+    // Get provider's connected account
+    $connected_account = getProviderConnectedAccount($pid, $secret_id);
+    
+    if (!$connected_account) {
+        $output['status'] = 'error';
+        $output['message'] = 'No connected account found for the provider';
+        echo json_encode($output);
+        die();
+    }
+    
+    $account_id = $connected_account['account_id'];
+    $application_fee = $amount * 0.10; // 10% application fee, adjust as needed
+    
     // echo 'pid:'.$pid.'<br>'.'email:'.$email_id;
     // echo '<br>'.'amount:'.$amount.'<br>fees:'.$fees.'<br>customer_id'.$customer_id.'<br> paymentmethod:'.$paymentMethodId;
+    // echo '<br>account_id:'.$account_id.'<br>application_fee:'.$application_fee;
 
-    // Setup the cURL request
+    // Setup the cURL request for connected account charge
     $ch = curl_init();
-    curl_setopt($ch, CURLOPT_URL, 'https://api.stripe.com/v1/payment_intents');
+    curl_setopt($ch, CURLOPT_URL, 'https://api.stripe.com/v1/charges');
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
     curl_setopt($ch, CURLOPT_POST, 1);
     curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);	
     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
-    // Prepare the data for the request
+    
+    // Prepare the data for the connected account charge
     $postFields = http_build_query([
-        'amount' => $amount, // Amount in cents (e.g., $50.00)
+        'amount' => $amount,
         'currency' => 'usd',
         'customer' => $customer_id,
-        'payment_method' => $paymentMethodId,
-        'description' => 'Charge for customer',
-        'confirm' => 'true',
-        'receipt_email' => $email_id,
-        'automatic_payment_methods' => [
-                'enabled' => 'true',
-                'allow_redirects' => 'never'
-        ]
+        'source' => $paymentMethodId,
+        'description' => 'Charge for connected account: ' . $account_id,
+        'application_fee_amount' => $application_fee,
+        'transfer_data' => [
+            'destination' => $account_id
+        ],
+        'receipt_email' => $email_id
     ]);
+    
     curl_setopt($ch, CURLOPT_POSTFIELDS, $postFields);
     curl_setopt($ch, CURLOPT_HTTPHEADER, [
-        'Authorization: Bearer ' . $secret_id
+        'Authorization: Bearer ' . $secret_id,
+        'Content-Type: application/x-www-form-urlencoded'
     ]);
+    
     $response = curl_exec($ch);
     if (curl_errno($ch)) {
         $output['status']='error';
@@ -156,16 +227,18 @@ if(isset($_GET['make_payment']))
         } else {
             $payment_status=isset($result['status'])?$result['status']:'';
             $charge_id=isset($result['id'])?$result['id']:'';
-            $latest_charge=isset($result['latest_charge'])?$result['latest_charge']:'';
             $created_date=date('Y-m-d H:i:s');
             $check_date=date('Y-m-d');
-            if($payment_status=='succeeded' && $latest_charge!='' && $charge_id!='')
+            
+            if($payment_status=='succeeded' && $charge_id!='')
             {
                 $cc=[];
                 $cc['cardHolderName']=$patname;           
                 $cc['status']='Payment Successful';
                 $cc['transId']=$charge_id; 
                 $cc['pid']=$pid; 
+                $cc['connected_account']=$account_id;
+                $cc['application_fee']=$application_fee;
                 //echo '<pre>';print_r($cc);die();
                 $amts=json_encode($cc);
            
@@ -176,7 +249,7 @@ if(isset($_GET['make_payment']))
                 $audit['pending_action'] = "completed";
                 $audit['action_taken'] = "";
                 $audit['status'] = "closed";
-                $audit['narrative'] = "Authorize online payment.";
+                $audit['narrative'] = "Authorize online payment to connected account.";
                 $audit['table_action'] = '';
                 $audit['table_args'] = ''.$amts.'';
                 $audit['action_user'] = "0";
@@ -203,7 +276,7 @@ if(isset($_GET['make_payment']))
                         $table.='</tr>';
                         //insert ar_session,ar_activity,table
                         $payment_type='patient';
-                        $description='Patient Payment through portal card';
+                        $description='Patient Payment through portal card (Connected Account)';
                         $adjustment_code='patient_payment';
                         $payment_method='credit_card';
                         $payer_type=0;
@@ -223,13 +296,13 @@ if(isset($_GET['make_payment']))
                     "table_action, table_args, action_user, action_taken_time, checksum) " .
                         "VALUES (NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                 $return = sqlStatement($logsql, $audit);
-                sqlInsert("INSERT INTO payments (pid, dtime, user,source,method,amount1) VALUES ('".$pid."', '".$created_date."','portal-user','".$latest_charge."', 'credit_card', '".$fees."')");
+                sqlInsert("INSERT INTO payments (pid, dtime, user,source,method,amount1) VALUES ('".$pid."', '".$created_date."','portal-user','".$charge_id."', 'credit_card', '".$fees."')");
                 $receipe_args=''.$table.'';
                     $logsql = "INSERT INTO onsite_portal_activity ( date, patient_id, activity, require_audit, pending_action, status, narrative,action_taken_time,receipe_args)".
-                    " VALUES (NOW(), '".$pid."', 'payment_receipt', 1, 'review', 'waiting', 'Online payment Receipe',NOW(),'".$receipe_args."')";
+                    " VALUES (NOW(), '".$pid."', 'payment_receipt', 1, 'review', 'waiting', 'Online payment Receipe (Connected Account)',NOW(),'".$receipe_args."')";
                 sqlInsert($logsql);
                    
-                $amsg = xl('Payment was successfully authorized and your card is charged.') . "\n" .
+                $amsg = xl('Payment was successfully authorized and your card is charged via connected account.') . "\n" .
                 xl("You will be notified when your payment is applied for this invoice.") . "\n" .
                 xl('Until then you will continue to see payment details here.') . "\n" . xl('Thank You.');
                 sqlStatement("UPDATE billing SET billed=1 WHERE pid=".$pid."");
@@ -314,10 +387,12 @@ if(isset($_GET['make_payment']))
                 $output['status']='success';
                 $output['message']=$amsg;
                 $output['table_args_success']=json_encode($table);
+                $output['connected_account']=$account_id;
+                $output['provider_email']=$connected_account['email'];
             }
             else{
                 $output['status']='error';
-                $output['message']='payment Not credticted something went wrong';
+                $output['message']='payment Not credited something went wrong';
             }    
         }
     }

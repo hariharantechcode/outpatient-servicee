@@ -51,5 +51,7 @@ require_once($file);
 
 $id = $clean_id;
 if (!empty($GLOBALS['text_templates_enabled'])) { ?>
-    <script src="<?php echo $GLOBALS['web_root'] ?>/library/js/CustomTemplateLoader.js"></script>
+<link rel="stylesheet" href="<?php echo $GLOBALS['webroot']; ?>/interface/Templates/css/template_popup_listed.css" />
+     <script src="<?php echo $GLOBALS['webroot']; ?>/interface/Templates/js/template_popup_listed.js"></script>
+         <!-- <script src="<?php echo $GLOBALS['web_root'] ?>/library/js/CustomTemplateLoader.js"></script> -->
 <?php } ?>

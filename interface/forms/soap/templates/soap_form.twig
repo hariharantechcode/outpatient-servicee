@@ -1,47 +1,67 @@
 <html>
 <head>
-<title>{{ 'SOAP'|xlt }}</title>
+    <title>{{ 'SOAP'|xlt }}</title>
     {{ setupHeader() }}
+    <link rel="stylesheet" href="{{ web_root }}/interface/Templates/css/template_popup_listed.css" />
 </head>
 <body>
     <div class="container mt-3">
         <div class="row">
             <div class="col-12">
                 <h2>{{'SOAP'|xlt}}</h2>
+                
+                <!-- Template Integration Info -->
+                <div class="alert alert-info" style="margin-bottom: 15px; padding: 10px; background: #d1ecf1; border: 1px solid #bee5eb; border-radius: 4px; color: #0c5460;">
+                    <strong>💡 Tip:</strong> Double-click on any text area below to insert a template
+                </div>
+
                 <form name="soap" method="post" action="{{ FORM_ACTION | attr }}/interface/forms/soap/save.php" onsubmit="return top.restoreSession()">
                     <input type="hidden" name="csrf_token_form" value="{{ csrfTokenRaw()|attr }}" />
+                    
                     <fieldset>
                         <legend>{{ 'Subjective' | xlt }}</legend>
                         <div class="container">
-                            <div class="form-group" >
-                                <textarea name="subjective" class="form-control" cols="60" rows="6" onkeyup="top.isSoapEdit = true;">{{ data.get_subjective()|text }}</textarea>
+                            <div class="form-group">
+                                <div class="soap-field-hint">Double-click for templates</div>
+                                <textarea name="subjective" class="form-control soap-textarea" cols="60" rows="6" 
+                                         onkeyup="top.isSoapEdit = true;">{{ data.get_subjective()|text }}</textarea>
                             </div>
                         </div>
                     </fieldset>
+                    
                     <fieldset>
                         <legend>{{ 'Objective' | xlt }}</legend>
                         <div class="container">
                             <div class="form-group">
-                                <textarea name="objective" class="form-control" cols="60" rows="6" onkeyup="top.isSoapEdit = true;">{{ data.get_objective()|text }}</textarea>
+                                <div class="soap-field-hint">Double-click for templates</div>
+                                <textarea name="objective" class="form-control soap-textarea" cols="60" rows="6" 
+                                         onkeyup="top.isSoapEdit = true;">{{ data.get_objective()|text }}</textarea>
                             </div>
                         </div>
                     </fieldset>
+                    
                     <fieldset>
                         <legend>{{ 'Assessment'|xlt }}</legend>
                         <div class="container">
                             <div class="form-group">
-                                <textarea name="assessment" class="form-control" cols="60" rows="6" onkeyup="top.isSoapEdit = true;">{{ data.get_assessment()|text }}</textarea>
+                                <div class="soap-field-hint">Double-click for templates</div>
+                                <textarea name="assessment" class="form-control soap-textarea" cols="60" rows="6" 
+                                         onkeyup="top.isSoapEdit = true;">{{ data.get_assessment()|text }}</textarea>
                             </div>
                         </div>
                     </fieldset>
+                    
                     <fieldset>
                         <legend>{{ 'Plan'|xlt }}</legend>
                         <div class="container">
                             <div class="form-group">
-                                <textarea name="plan" class="form-control" cols="60" rows="6" onkeyup="top.isSoapEdit = true;">{{ data.get_plan()|text }}</textarea>
+                                <div class="soap-field-hint">Double-click for templates</div>
+                                <textarea name="plan" class="form-control soap-textarea" cols="60" rows="6" 
+                                         onkeyup="top.isSoapEdit = true;">{{ data.get_plan()|text }}</textarea>
                             </div>
                         </div>
                     </fieldset>
+                    
                     <div class="form-group">
                         <div class="btn-group" role="group">
                             <button type="submit" class="btn btn-primary btn-save" name="Submit">{{ 'Save'|xlt }}</button>
@@ -57,33 +77,67 @@
         </div>
     </div>
 
+    <!-- Template Popup Overlay -->
+    <div class="popup-overlay" id="templatePopupOverlay"></div>
+
+    <!-- Template Popup -->
+    <div class="template-popup" id="templatePopup">
+        <div class="template-header">
+            <h5>📄 Select Template</h5>
+            <!-- Close icon button -->
+            <button class="close-icon" id="templateCloseBtn" title="Close">&times;</button>
+        </div>
+        
+        <div class="template-search">
+            <input type="text" class="search-input" id="templateSearchInput" 
+                   placeholder="Search templates by name or content...">
+        </div>
+        
+        <div class="template-list" id="templateListContainer">
+            <!-- Templates will be loaded here; this area scrolls internally -->
+        </div>
+        
+        <div class="template-footer">
+            <!-- Only Cancel (Close) button; Manage Templates removed -->
+            <button type="button" class="btn-template-secondary" onclick="closeTemplatePopup()">
+                ✕ Cancel
+            </button>
+        </div>
+    </div>
+
+    <!-- Original OpenEMR Scripts -->
     <script>
         const close = function() {
             if (top.isSoapEdit === true) {
                 dlgopen('', '', 450, 125, '', '<div class="text-danger">{{'Warning'|xlt}}</div>',
                     {
-                    type: 'Alert',
-                    html: '<p>{{'Do you want to close the tabs?'|xla}}</p>',
-                    buttons: [
-                        { text: '{{'Cancel'|xla}}', close: true, style: 'default btn-sm' },
-                        { text: '{{'Close'|xla}}', close: true, style: 'danger btn-sm', click: closeSoap },
-                    ],
-                    allowDrag: false,
-                    allowResize: false,
-                });
+                        type: 'Alert',
+                        html: '<p>{{'Do you want to close the tabs?'|xla}}</p>',
+                        buttons: [
+                            { text: '{{'Cancel'|xla}}', close: true, style: 'default btn-sm' },
+                            { text: '{{'Close'|xla}}', close: true, style: 'danger btn-sm', click: closeSoap },
+                        ],
+                        allowDrag: false,
+                        allowResize: false,
+                    });
             } else {
                 top.restoreSession();
                 location.href = 'javascript:parent.closeTab(window.name, false)';
             }
-        }
+        };
 
         const closeSoap = function() {
             top.isSoapEdit = false;
             top.restoreSession();
             location.href = 'javascript:parent.closeTab(window.name, false)';
+        };
+        
+        if (typeof $ !== 'undefined') {
+            $('#btnClose').click(close);
+        } else {
+            document.getElementById('btnClose').addEventListener('click', close);
         }
-        $('#btnClose').click(close);
     </script>
-
+     
 </body>
 </html>

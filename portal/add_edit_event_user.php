@@ -458,7 +458,7 @@ if (($_POST['form_action'] ?? null) == "save") {
         } else {
             $_POST['form_apptstatus'] = '^';
             $insert = true;
-            sqlStatement("INSERT INTO openemr_postcalendar_events ( " .
+            $eid=sqlInsert("INSERT INTO openemr_postcalendar_events ( " .
                 "pc_catid, pc_aid, pc_pid, pc_title, pc_time, pc_hometext, " .
                 "pc_informant, pc_eventDate, pc_endDate, pc_duration, pc_recurrtype, " .
                 "pc_recurrspec, pc_startTime, pc_endTime, pc_alldayevent, " .
@@ -485,6 +485,24 @@ if (($_POST['form_action'] ?? null) == "save") {
                 "1, " .
                 "1, " . (int)($_POST['facility'] ?? null) . ")"); // FF stuff
         } // INSERT single
+;
+$patient = sqlQuery("SELECT fname, lname FROM patient_data WHERE pid = ?", array($pid));
+$patient_fullname = $patient['fname'] . ' ' . $patient['lname'];
+$appointment_datetime = $event_date . ' ' . $starttime;
+$dr_message_text = "A New Appointment request was received from portal patient " . $patient_fullname . " regarding appointment dated " . $appointment_datetime;
+$dr_message_sent_date=$appointment_datetime;
+$to_id=$_POST['form_provider_ae'];
+$dr_from_ID=$_POST["form_pid"];
+$dr_message_due_date=$event_date;
+
+    $reminder_id=sqlInsert("INSERT INTO dated_reminders (dr_from_ID,dr_message_text,dr_message_sent_date,pid,message_priority,dr_processed_by,app_id,dr_message_due_date) VALUES(?,?,?,?,1,1,?,?)",array($dr_from_ID,$dr_message_text,$dr_message_sent_date,$pid,$eid,$dr_message_sent_date));
+    if($reminder_id)
+    {
+     sqlInsert("INSERT INTO dated_reminders_link (dr_id,to_id) VALUES (?,?)",array($reminder_id,$to_id));
+
+    }
+
+
     } // else - insert
 } elseif (($_POST['form_action'] ?? null) == "delete") {
 // =======================================

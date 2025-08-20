@@ -103,6 +103,7 @@ function echoServiceLines()
         $ndc_info = isset($li['ndc_info']) ? $li['ndc_info'] : '';
         $pricelevel = $li['pricelevel'];
         $justify  = $li['justify'];
+        $unitCustomExisting = isset($li['unit_custom']) ? $li['unit_custom'] : '';
 
         $strike1 = $strike2 = "";
         if ($li['del']) {
@@ -176,6 +177,10 @@ function echoServiceLines()
                 } else {
                     echo "  <td class='billcell'>&nbsp;</td>\n";
                 }
+                echo "  <td class='billcell text-center'>" 
+                     . text($unitCustomExisting)
+                     . "<input type='hidden' name='bill[" . attr($lino) . "][unit_custom]' value='" . attr($unitCustomExisting) . "' />"
+                     . "</td>\n";
 
                 echo "  <td class='billcell text-center' $justifystyle>$justify</td>\n";
             }
@@ -258,6 +263,11 @@ function echoServiceLines()
                         echo "<input type='hidden' name='bill[" . attr($lino) . "][units]' value='" . attr($li['units']) . "' />";
                     }
 
+                    echo "</td>\n";
+                       $valUnitCustom = isset($li['unit_custom']) ? $li['unit_custom'] : '';
+                    echo "  <td class='billcell text-center'>";
+                    echo "<input type='text' class='form-control form-control-sm' name='bill[" . attr($lino) . "][unit_custom]' "
+                         . "value='" . attr($valUnitCustom) . "' placeholder='" . xla('Unit') . "'>";
                     echo "</td>\n";
 
                     if (!empty($code_types[$codetype]['just']) || !empty($li['justify'])) {
@@ -1255,6 +1265,7 @@ $oemr_ui = new OemrUI($arrOeUiSettings);
                                             <th class='billcell d-none'>&nbsp;</th>
                                             <?php } ?>
                                             <th class='billcell text-center'><?php echo xlt('Qty');?></th>
+                                            <th class='billcell text-center'><?php echo xlt('Unit');?></th>
                                         <?php } ?>
                                         <?php if (justifiers_are_used()) { ?>
                                             <th class='billcell'<?php echo $justifystyle; ?>><?php echo xlt('Justify');?></th>
@@ -1276,6 +1287,8 @@ $oemr_ui = new OemrUI($arrOeUiSettings);
                                     // and also set the rendering provider if we come across one.
                                     //
                                     // $bill_lino = 0;
+                                     echo"befor";
+                                     print_r($billresult);
                                 if ($billresult) {
                                     foreach ($billresult as $iter) {
                                         if (empty($fs->ALLOW_COPAYS) && ($iter["code_type"] == 'COPAY')) {
@@ -1287,6 +1300,8 @@ $oemr_ui = new OemrUI($arrOeUiSettings);
                                         // ++$bill_lino;
                                         $bill_lino = count($fs->serviceitems);
                                         $bline = $_POST['bill']["$bill_lino"] ?? null;
+                                        echo"billline";
+                                        print_r($bline);
                                         $del = $bline['del'] ?? null; // preserve Delete if checked
                                         if ($institutional) {
                                             $revenue_code   = trim($iter["revenue_code"]);

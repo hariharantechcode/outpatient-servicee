@@ -15,6 +15,7 @@
 require_once("../../globals.php");
 require_once("../../../library/registry.inc.php");
 
+
 use OpenEMR\Common\Acl\AclMain;
 use OpenEMR\Common\Forms\FormLocator;
 use OpenEMR\Common\Twig\TwigContainer;
@@ -57,5 +58,7 @@ if (TelemetryService::isTelemetryEnabled()) {
 }
 
 if (!empty($GLOBALS['text_templates_enabled']) && !($_GET['formname'] == 'fee_sheet')) { ?>
-    <script src="<?php echo $GLOBALS['web_root'] ?>/library/js/CustomTemplateLoader.js"></script>
+    <!-- <script src="<?php echo $GLOBALS['web_root'] ?>/library/js/CustomTemplateLoader.js"></script> -->
+     <link rel="stylesheet" href="<?php echo $GLOBALS['webroot']; ?>/interface/Templates/css/template_popup_listed.css" />
+     <script src="<?php echo $GLOBALS['webroot']; ?>/interface/Templates/js/template_popup_listed.js"></script>
 <?php } ?>

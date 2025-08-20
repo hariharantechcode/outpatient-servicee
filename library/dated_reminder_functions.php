@@ -93,7 +93,8 @@ function RemindersArray($days_to_show, $today, $alerts_to_show, $userID = null)
     $reminders = array();
 
 // ----- sql statement for getting uncompleted reminders (sorts by date, then by priority)
-    $drSQL = sqlStatement("SELECT dr.pid, dr.dr_id, dr.dr_message_text,dr.dr_message_due_date,
+// Updated to include app_id field
+    $drSQL = sqlStatement("SELECT dr.pid, dr.dr_id, dr.dr_message_text, dr.dr_message_due_date, dr.app_id,
             u.fname ffname, u.mname fmname, u.lname flname FROM `dated_reminders` dr
             JOIN `users` u ON dr.dr_from_ID = u.id
             JOIN `dated_reminders_link` drl ON dr.dr_id = drl.dr_id
@@ -113,6 +114,7 @@ function RemindersArray($days_to_show, $today, $alerts_to_show, $userID = null)
 // --------- fill the $reminders array
         $reminders[$i]['messageID'] = $drRow['dr_id'];
         $reminders[$i]['PatientID'] = $drRow['pid'];
+        $reminders[$i]['appointmentID'] = $drRow['app_id']; 
 
 // -------------------------------------  if there was a patient linked, set the name, else set it to blank
         $reminders[$i]['PatientName'] = (empty($pRow) ? '' : $pRow['ptitle'] . ' ' . $pRow['pfname'] . ' ' . $pRow['pmname'] . ' ' . $pRow['plname']);
@@ -241,9 +243,24 @@ function getRemindersHTML($today, $reminders = array()): string
             $class = '';
         }
 
-        // end check if reminder is due or overdue
-        // apend to html string
-        $pdHTML .= '<p id="p_' . attr($r['messageID']) . '">
+      
+      if (!empty($r['appointmentID']) && $r['appointmentID'] > 0) {
+              $pdHTML .= '<p id="p_' . attr($r['messageID']) . '">
+            <a onclick="openAddScreen(' . attr(addslashes($r['messageID'])) . ')" class="dnForwarder btn btn-secondary btn-send-msg" id="' . attr($r['messageID']) . '" href="#"> ' . xlt('Forward') . ' </a>
+            <a class="dnRemover btn btn-secondary btn-save" onclick="updateme(' . "'" . attr(addslashes($r['messageID'])) . "'" . ')" id="' . attr($r['messageID']) . '" href="#">
+            <span>' . xlt('Set As Completed') . '</span>
+            </a>
+            <span onclick="goToCalendar(\'' . attr(addslashes($r['PatientID'])) . '\'); updateme(\'' . attr(addslashes($r['messageID'])) . '\');" title="' . ($r['PatientID'] > 0 ? xla('Click Patient Name to Open Patient File') : '') . '" class="' . attr($class) . '">' .
+            $warning . '
+            <span  class="patLink" id="' . attr($r['PatientID']) . '">' .
+            text($r['PatientName']) . '
+            </span> ' .
+            text($r['message']) . ' - [' . text($r['fromName']) . ']
+            </span>
+            </p>';
+        }else{
+
+             $pdHTML .= '<p id="p_' . attr($r['messageID']) . '">
             <a onclick="openAddScreen(' . attr(addslashes($r['messageID'])) . ')" class="dnForwarder btn btn-secondary btn-send-msg" id="' . attr($r['messageID']) . '" href="#"> ' . xlt('Forward') . ' </a>
             <a class="dnRemover btn btn-secondary btn-save" onclick="updateme(' . "'" . attr(addslashes($r['messageID'])) . "'" . ')" id="' . attr($r['messageID']) . '" href="#">
             <span>' . xlt('Set As Completed') . '</span>
@@ -256,6 +273,7 @@ function getRemindersHTML($today, $reminders = array()): string
             text($r['message']) . ' - [' . text($r['fromName']) . ']
             </span>
             </p>';
+    }
     }
 
     return ($pdHTML == '' ? '<i class=\'fa fa-exclamation-circle fa-lg\' aria-hidden=\'true\'></i> ' . xlt('No Reminders') : $pdHTML);
@@ -414,7 +432,6 @@ function getPatName($patientID): string
  */
 function logRemindersArray(): array
 {
-
     // set blank array for data to be parsed to sql
     $input = array();
     // set blank string for the query
@@ -470,7 +487,6 @@ function logRemindersArray(): array
 
 //------------------------------------------
 
-
 //-------- add the "WHERE" the string if string is not blank, avoid sql errors for blannk WHERE statements
     $where = ($where == '' ? '' : 'WHERE ' . $where);
 
@@ -478,9 +494,10 @@ function logRemindersArray(): array
     $reminders = array();
 
 // ----- sql statement for getting uncompleted reminders (sorts by date, then by priority)
+// Updated to include app_id field
     $drSQL = sqlStatement(
         "SELECT
-                                    dr.pid, dr.dr_id, dr.dr_message_text, dr.dr_message_due_date dDate, dr.dr_message_sent_date sDate,dr.processed_date processedDate, dr.dr_processed_by,
+                                    dr.pid, dr.dr_id, dr.dr_message_text, dr.dr_message_due_date dDate, dr.dr_message_sent_date sDate, dr.processed_date processedDate, dr.dr_processed_by, dr.app_id,
                                     u.fname ffname, u.mname fmname, u.lname flname,
                                     tu.fname tfname, tu.mname tmname, tu.lname tlname
                             FROM `dated_reminders` dr
@@ -502,6 +519,7 @@ function logRemindersArray(): array
 // --------- fill the $reminders array
         $reminders[$i]['messageID'] = $drRow['dr_id'];
         $reminders[$i]['PatientID'] = $drRow['pid'];
+        $reminders[$i]['appointmentID'] = $drRow['app_id']; // Add appointment ID
 
         $reminders[$i]['pDate'] = ($drRow['processedDate'] == '0000-00-00 00:00:00' ? 'N/A' : $drRow['processedDate']);
         $reminders[$i]['sDate'] = $drRow['sDate'];

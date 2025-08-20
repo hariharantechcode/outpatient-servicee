@@ -5,11 +5,11 @@
 global $disable_utf8_flag;
 $disable_utf8_flag = false;
 
-$host	= 'mariadb-c1';
+$host	= 'localhost';
 $port	= '3306';
-$login	= 'openemr';
-$pass	= 'openemr';
-$dbase	= 'openemr';
+$login	= 'root';
+$pass	= '';
+$dbase	= 'outpatient_openemr';
 $db_encoding	= 'utf8mb4';
 
 $sqlconf = array();

@@ -157,7 +157,11 @@ function goPid(pid) {
   <?php echo "  top.RTop.location = '../../patient_file/summary/demographics.php' " .
       "+ '?set_pid=' + pid;\n"; ?>
 }
+function goToCalendar(pid) {
+  top.restoreSession();
+  <?php echo "  top.RTop.location = '../calendar/index.php?module=PostCalendar&viewtype=day&func=view&&pc_username[]=".$_SESSION['authUser']."' " ?>
 
+}
 </script>
 
 <?php

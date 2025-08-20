@@ -1,0 +1,26 @@
+CREATE TABLE IF NOT EXISTS `corona_form` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `date` DATE DEFAULT NULL,
+  `pid` bigint(20) DEFAULT NULL,
+  `encounter` varchar(255) DEFAULT NULL,
+  `user` varchar(255) DEFAULT NULL,
+  `groupname` varchar(255) DEFAULT NULL,
+  `authorized` tinyint(4) DEFAULT NULL,
+  `activity` tinyint(4) DEFAULT NULL,
+  `firstname` varchar(100) DEFAULT NULL,
+  `lastname` varchar(100) DEFAULT NULL,
+  `national_sec_numb` varchar(50) DEFAULT NULL,
+  `birthdate` date DEFAULT NULL,
+  `gender` varchar(10) DEFAULT NULL,
+  `email` varchar(100) DEFAULT NULL,
+  `phone_numnber` varchar(20) DEFAULT NULL,
+  `street_add` varchar(255) DEFAULT NULL,
+  `street_add_line2` varchar(255) DEFAULT NULL,
+  `state` varchar(100) DEFAULT NULL,
+  `city` varchar(100) DEFAULT NULL,
+  `pincode` varchar(20) DEFAULT NULL,
+  `insurance_company` varchar(100) DEFAULT NULL,
+  `insurance_id` varchar(50) DEFAULT NULL,
+
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB;

@@ -215,7 +215,7 @@ $now = time();
 $today = date('Y-m-d', $now);
 $timestamp = date('Y-m-d H:i:s', $now);
 
-$patdata = sqlQuery("SELECT " . "p.fname, p.mname, p.lname, p.postal_code, p.pubpid,p.pid, i.copay " . "FROM patient_data AS p " . "LEFT OUTER JOIN insurance_data AS i ON " . "i.pid = p.pid AND i.type = 'primary' " . "WHERE p.pid = ? ORDER BY i.date DESC LIMIT 1", array($pid
+$patdata = sqlQuery("SELECT " . "p.fname, p.mname, p.lname, p.dob, p.postal_code, p.pubpid,p.pid, i.copay " . "FROM patient_data AS p " . "LEFT OUTER JOIN insurance_data AS i ON " . "i.pid = p.pid AND i.type = 'primary' " . "WHERE p.pid = ? ORDER BY i.date DESC LIMIT 1", array($pid
 ));
   
 $alertmsg = ''; // anything here pops up in an alert box
@@ -238,7 +238,7 @@ if (isset($_POST['form_save']) && $payment_success==1) {
                
             $content.="</div>
             <div style='text-align: right;'>
-              <b><p>Texas Health,
+              <b><p>Out Patient Services,
                          <br>Daniel Obi-Ofodile,
                                  <br />Shadow Creek Pkwy,
                                  <br />Unit 111,
@@ -273,7 +273,7 @@ if (isset($_POST['form_save']) && $payment_success==1) {
             {
                 $client_detail.='Clients Address:'.$patdata['address'].'<br>';
             }
-            $client_detail.='Date of Birth:'.$patdata['DOB'].'<br>';
+            $client_detail.='Date of Birth:'.$patdata['dob'].'<br>';
             $client_detail.='Insurance Name:'.$insurence_name.'<br>';
             $client_detail.='Policy Number:'.$policy_number.'';
             $content.=$client_detail;
@@ -319,49 +319,57 @@ if (isset($_POST['form_save']) && $payment_success==1) {
         }
         
         /**laoder */
-        .loader-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0, 0, 0, 0.5); /* Semi-transparent background */
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            z-index: 9999; /* Ensure it stays on top of other content */
-        }
+        /* Main loader overlay */
+.loader-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6); /* Darker background */
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+}
 
-        /* Loader style */
-        .loader {
-            border: 4px solid #f3f3f3; /* Light grey */
-            border-top: 4px solid #3498db; /* Blue */
-            border-radius: 50%;
-            width: 40px;
-            height: 40px;
-            animation: spin 1s linear infinite;
-        }
+/* Stylish spinning loader */
+.loader {
+    width: 50px;
+    height: 50px;
+    border: 6px solid transparent;
+    border-top: 6px solid #3498db;
+    border-right: 6px solid #f39c12;
+    border-radius: 50%;
+    animation: spin 0.8s ease-in-out infinite;
+    box-shadow: 0 0 10px rgba(52, 152, 219, 0.6);
+}
 
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
+/* Rotation animation */
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
 
-        #processing-text {
-            margin-top: 20px;
-            color: white;
-            font-size: 18px;
-        }  
-        /** */
+/* Processing text */
+#processing-text {
+    margin-top: 16px;
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 500;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    text-shadow: 1px 1px 2px #000;
+}
+
     </style>
     <script src="<?php echo $GLOBALS['assets_static_relative']; ?>/jquery-creditcardvalidator/jquery.creditCardValidator.js"></script>
     <script src="<?php echo $GLOBALS['webroot'] ?>/library/textformat.js?v=<?php echo $v_js_includes; ?>"></script>
     <script>
-        var chargeMsg = <?php $amsg = xl('Payment was successfully authorized and your card is charged.') . "\n" .
-                xl("You will be notified when your payment is applied for this invoice.") . "\n" .
-                xl('Until then you will continue to see payment details here.') . "\n" . xl('Thank You.');
-            echo json_encode($amsg);
-        ?>;
+       var chargeMsg = <?php
+    $amsg = xl('Payment successful. You will receive a notification once it is applied to your invoice. Thank you!');
+    echo json_encode($amsg);
+?>;
         var publicKey = <?php echo json_encode($cryptoGen->decryptStandard($GLOBALS['gateway_public_key'])); ?>;
         var apiKey = <?php echo json_encode($cryptoGen->decryptStandard($GLOBALS['gateway_api_key'])); ?>;
         function calctotal() {
@@ -1395,285 +1403,380 @@ if (isset($_POST['form_save']) && $payment_success==1) {
         <?php }  // end authorize.net ?>
 
         <?php if ($GLOBALS['payment_gateway'] == 'Stripe' && isset($_SESSION['patient_portal_onsite_two'])) { // Begin Include Stripe ?>
-            <script>
-                $(function(){
-                    $(".invoicebtn").hide();
-                    if($("#enable_auto_payment").is(":checked")) {
-                        $("#autopayinvoice").show();
-                    }
-                    else{
-                        $("#card_payment_btn").show();
-                    }
-                })
-                const stripe = Stripe(publicKey);
-                const elements = stripe.elements();// Custom styling can be passed to options when creating an Element.
-                const style = {
-                    base: {
-                        color: '#32325d',
-                        lineHeight: '1.2rem',
-                        fontSmoothing: 'antialiased',
-                        fontSize: '16px',
-                        '::placeholder': {
-                            color: '#8e8e8e'
-                        }
-                    },
-                    invalid: {
-                        color: '#fa755a',
-                        iconColor: '#fa755a'
-                    }
+           <script>
+$(function(){
+    $(".invoicebtn").hide();
+    if($("#enable_auto_payment").is(":checked")) {
+        $("#autopayinvoice").show();
+    }
+    else{
+        $("#card_payment_btn").show();
+    }
+});
 
-                };
-                // Create an instance of the card Element.
-                const card = elements.create('card', {style: style});
-                // Add an instance of the card Element into the `card-element` <div>.
-                card.mount('#card-element');
-                // Handle real-time validation errors from the card Element.
-                card.addEventListener('change', function (event) {
-                    let displayError = document.getElementById('card-errors');
-                    if (event.error) {
-                        displayError.textContent = event.error.message;
-                    } else {
-                        displayError.textContent = '';
-                    }
-                });
-                // Handle form submission.
-                let form = document.getElementById('stripeSubmit');
-                form.addEventListener('click', function (event) {
-                    $("#stripeSubmit").prop('disabled', true);
-                    event.preventDefault();
-                    save_token();
-                    // stripe.createToken(card).then(function (result) {
-                    //     if (result.error) {
-                    //         // Inform the user if there was an error.
-                    //         let errorElement = document.getElementById('card-errors');
-                    //         errorElement.textContent = result.error.message;
-                    //     } else {
-                    //         // Send the token to server.
-                    //         stripeTokenHandler(result.token);
-                    //     }
-                    // });
-                });
-              /*  function make_stripe_payment()
-                {
-                    let total = $("#form_paytotal").val();
-                    if(Number(total) < 1) {
-                        let error = 'Patient Have no Fees to pay ';
-                        alert(error);
-                        return false;
-                    }
-                    $("#payTotal").text(total);
-                    $("#paymentAmount").val(total);                
-                    //var amount=total*100;
-                    var pid='<?php echo $pid; ?>';
-                    $.ajax({
-                        "async": true,
-                        "crossDomain": true,
-                        "url": "./stripe_payment.php?make_payment=true",
-                        "method": "POST",
-                        data:{
-                            'amount':total,
-                            'pid':pid
-                        },
-                        beforeSend: function() {
-                            $(".loader-overlay").show();
-                        },                       
-                        success: function(response) 
-                        { 
-                            var data=JSON.parse(response);
-                            var status=data.status;
-                            var message=data.message;
-                           
-                            $(".loader-overlay").hide();
-                            if(status=='success')
-                            {
-                                var table_args=data.table_args_success;
-                                alert(message);  
-                                $("#table_args_success").val(table_args) 
-                                $("#processing-text").text('Please wait for the receipt')
-                                $("#invoiceForm").submit();
-                               
-                            }
-                            else{
-                                
-                                alert(message);
-                                return false;
-                            }
-                           
-                        }    
-                    });
+const stripe = Stripe(publicKey);
+const elements = stripe.elements();
+
+// Custom styling can be passed to options when creating an Element.
+const style = {
+    base: {
+        color: '#32325d',
+        lineHeight: '1.2rem',
+        fontSmoothing: 'antialiased',
+        fontSize: '16px',
+        '::placeholder': {
+            color: '#8e8e8e'
+        }
+    },
+    invalid: {
+        color: '#fa755a',
+        iconColor: '#fa755a'
+    }
+};
+
+// Create an instance of the card Element.
+const card = elements.create('card', {style: style});
+// Add an instance of the card Element into the card-element <div>.
+card.mount('#card-element');
+
+// Handle real-time validation errors from the card Element.
+card.addEventListener('change', function (event) {
+    let displayError = document.getElementById('card-errors');
+    if (event.error) {
+        displayError.textContent = event.error.message;
+    } else {
+        displayError.textContent = '';
+    }
+});
+
+// Handle form submission.
+let form = document.getElementById('stripeSubmit');
+form.addEventListener('click', function (event) {
+    $("#stripeSubmit").prop('disabled', true);
+    event.preventDefault();
+    save_token();
+});
+
+// Submit the form with the token ID.
+function stripeTokenHandler(token) {
+    let oForm = document.forms['payment-form'];
+    oForm.elements['mode'].value = "Stripe";
+
+    let inv_values = JSON.stringify(getFormObj('invoiceForm'));
+    document.getElementById("invValues").value = inv_values;
+
+    let hiddenInput = document.createElement('input');
+    hiddenInput.setAttribute('type', 'hidden');
+    hiddenInput.setAttribute('name', 'stripeToken');
+    hiddenInput.setAttribute('value', token.id);
+    oForm.appendChild(hiddenInput);
+    $(".loader-overlay").show();
+    
+    // Submit payment to server
+    fetch('./lib/paylib.php', {
+        method: 'POST',
+        body: new FormData(oForm)
+    }).then(function(response) {
+        if (!response.ok) {
+            $(".loader-overlay").hide();
+            throw Error(response.statusText);
+        }
+        return response.text();
+    }).then(function(data) {
+        $(".loader-overlay").hide();
+        if(data !== 'ok') {
+            showAlert(data, 'error');
+            return;
+        }
+        // Show success alert and wait for user acknowledgment
+        showAlert(chargeMsg, 'success', function() {
+            $("#processing-text").text('Please wait for the receipt');
+            $("#invoiceForm").submit();
+        });
+    }).catch(function(error) {
+        $(".loader-overlay").hide();
+        showAlert('Payment failed: ' + error, 'error');
+    });
+}
+
+function save_token() {
+    stripe.createToken(card).then(function (result) {
+        if (result.error) {
+            $("#stripeSubmit").removeAttr('disabled');
+            // Inform the user if there was an error.
+            let errorElement = document.getElementById('card-errors');
+            errorElement.textContent = result.error.message;
+        } else {
+            // Send the token to server.
+            var token1 = result.token;
+            var token_id = token1.id;
+            var pid = '<?php echo $pid; ?>';
+            
+            $.ajax({
+                "async": true,
+                "crossDomain": true,
+                "url": "../interface/customized/stripe_payment.php?token_save=true",
+                "method": "POST",
+                data: {
+                    'token': token_id,
+                    'pid': pid
+                },
+                success: function(response) {
+                    $("#stripeSubmit").removeAttr('disabled');
+                    make_stripe_payment();
+                },
+                error: function (xhr, status, error) {
+                    $(".loader-overlay").hide();
+                    $("#stripeSubmit").removeAttr('disabled');
+                    showAlert('Token save failed: ' + error, 'error');
                 }
-                    */
-                // Submit the form with the token ID.
-                function stripeTokenHandler(token) {
+            });
+        }
+    });
+}
+
+function make_stripe_payment() {
+    let total = $("#form_paytotal").val();
+    if(Number(total) < 1) {
+        showAlert('Patient has no fees to pay', 'error');
+        return false;
+    }
+    
+    $("#payTotal").text(total);
+    $("#paymentAmount").val(total);
+    var amount = total * 100;
+    var pid = '<?php echo $pid; ?>';
+    
+    $.ajax({
+        "async": true,
+        "crossDomain": true,
+        "url": "../interface/customized/stripe_payment.php?make_payment=true",
+        "method": "POST",
+        data: {
+            'amount': amount,
+            'pid': pid
+        },
+        beforeSend: function () {
+            $(".loader-overlay").show();
+        },
+        success: function(response) {
+            console.log(response);
+            $(".loader-overlay").hide();
+            try {
+                var data = JSON.parse(response);
+                console.log(data);
+                var status = data.status;
+                
+                if(status == 'success') {
+                    var table_args_success = data.table_args_success;
+                    $("#payment_success").val('1');
+                    $("#table_args_success").val(table_args_success);
                     
-                    let oForm = document.forms['payment-form'];
-                    oForm.elements['mode'].value = "Stripe";
-
-                    let inv_values = JSON.stringify(getFormObj('invoiceForm'));
-                    document.getElementById("invValues").value = inv_values;
-
-                    let hiddenInput = document.createElement('input');
-                    hiddenInput.setAttribute('type', 'hidden');
-                    hiddenInput.setAttribute('name', 'stripeToken');
-                    hiddenInput.setAttribute('value', token.id);
-                    oForm.appendChild(hiddenInput);
-                    $(".loader-overlay").show();
-                    // Submit payment to server
-                    fetch('./lib/paylib.php', {
-                        method: 'POST',
-                        body: new FormData(oForm)
-                    }).then(function(response) {
-                        if (!response.ok) {
-                            $(".loader-overlay").hide();
-                            throw Error(response.statusText);
-                        }
-                        return response.text();
-                    }).then(function(data) {
-                        if(data !== 'ok') {
-                            $(".loader-overlay").hide();
-                            alert(data);
-                            return;
-                        }
-                        alert(chargeMsg);
-                        $("#invoiceForm").submit();
-                        window.location.reload(false);
-                        $("#processing-text").text('Please wait for the receipt')
-                    }).catch(function(error) {
-                        alert(error)
-                        $(".loader-overlay").hide();
-                    });
-                }
-            function save_token()
-            {
-                 stripe.createToken(card).then(function (result) {
-                    if (result.error) {
-                        $("#stripeSubmit").removeAttr('disabled');
-                        // Inform the user if there was an error.
-                        let errorElement = document.getElementById('card-errors');
-                        errorElement.textContent = result.error.message;
-                    } else {
-                        // Send the token to server.
-                        //stripeTokenHandler(result.token);
-                        var token1=result.token;
-                        var token_id=token1.id;
-                        var pid='<?php echo $pid; ?>';
-                        //interface\customized\stripe_payment.php
-                        $.ajax({
-                            "async": true,
-                            "crossDomain": true,
-                            "url": "../interface/customized/stripe_payment.php?token_save=true",
-                            "method": "POST",
-                            data:{
-                                'token':token_id,
-                                'pid':pid
-                            },
-                            success: function(response) 
-                            { 
-                                $("#stripeSubmit").removeAttr('disabled');
-                                make_stripe_payment();
-                            } ,
-                            error: function (xhr, status, error) {
-                                $(".loader-overlay").hide(); 
-                                // Handle error response
-                            },
-                            complete: function () {
-                                //$(".loader-overlay").hide(); // Hide loader after request is complete
-                            }    
-                        });
-                    }
-                });
-               
-            }            
-            function make_stripe_payment(){
-                let total = $("#form_paytotal").val();
-                if(Number(total) < 1) {
-                    let error = 'Patient Have no Fees to pay ';
-                    alert(error);
-                    return false;
-                }
-                $("#payTotal").text(total);
-                $("#paymentAmount").val(total);                
-                var amount=total*100;
-                var pid='<?php echo $pid; ?>';
-                $.ajax({
-                    "async": true,
-                    "crossDomain": true,
-                    "url": "../interface/customized/stripe_payment.php?make_payment=true",
-                    "method": "POST",
-                    data:{
-                        'amount':amount,
-                        'pid':pid
-                    },
-                    beforeSend: function () {
-                        $(".loader-overlay").show(); // Show loader before request is sent
-                    },
-                    
-                    success: function(response) 
-                    { 
-                        var data = JSON.parse(response);
-                        console.log(data);
-                        var status=data.status;
-                        if(status=='success')
-                        {
-                            var table_args_success=data.table_args_success;
-                            $("#payment_success").val('1');
-                            $("#table_args_success").val(table_args_success);
-                        }
-                        
-                        //var data=response;
-                        if(status == 'error') {
-                            $(".loader-overlay").hide(); 
-                            return false;
-                        }
-                        alert(chargeMsg);
+                    // Show success alert and proceed after user acknowledgment
+                    showAlert(chargeMsg || 'Payment successful!', 'success', function() {
                         $("#processing-text").text('Please wait for the receipt');
                         $("#invoiceForm").submit();
-                       // window.location.reload(false);
-                    },
-                    error: function (xhr, status, error) {
-                        $(".loader-overlay").hide(); 
-                         // Handle error response
-                    },
-                    complete: function () {
-                        //$(".loader-overlay").hide(); // Hide loader after request is complete
-                    }    
-                });
-            }
-                $(document).on('click','#autopayinvoice',function(){
-                    make_stripe_payment();
-
-                });
-            
-                $(document).on('click','#enable_auto_payment',function(){
-                    var value = 0;
-                    if($(this).is(":checked")) {
-                        value = 1;
-                        $("#autopayinvoice").show();
-                        $("#card_payment_btn").hide();
-                    }
-                    else{
-                        $("#autopayinvoice").hide();
-                        $("#card_payment_btn").show();
-                    }
-                    var pid='<?php echo $pid; ?>';
-                    $.ajax({
-                        "async": true,
-                        "crossDomain": true,
-                        "url": "../interface/customized/stripe_payment.php?autopayment_enable=true",
-                        "method": "POST",
-                        data:{
-                            'pid':pid,
-                            'value':value
-                        },
-                        success: function(response) 
-                        { 
-                            
-                        }    
                     });
+                } else {
+                    showAlert(data.message || 'Payment failed', 'error');
+                }
+            } catch(e) {
+                showAlert('Invalid response from server', 'error');
+            }
+        },
+        error: function (xhr, status, error) {
+            $(".loader-overlay").hide();
+            showAlert('Payment request failed: ' + error, 'error');
+        }
+    });
+}
 
-                });
+$(document).on('click', '#autopayinvoice', function() {
+    make_stripe_payment();
+});
 
-            </script>
+$(document).on('click', '#enable_auto_payment', function() {
+    var value = 0;
+    if($(this).is(":checked")) {
+        value = 1;
+        $("#autopayinvoice").show();
+        $("#card_payment_btn").hide();
+    } else {
+        $("#autopayinvoice").hide();
+        $("#card_payment_btn").show();
+    }
+    var pid = '<?php echo $pid; ?>';
+    $.ajax({
+        "async": true,
+        "crossDomain": true,
+        "url": "../interface/customized/stripe_payment.php?autopayment_enable=true",
+        "method": "POST",
+        data: {
+            'pid': pid,
+            'value': value
+        },
+        success: function(response) {
+            // Handle response if needed
+        },
+        error: function(xhr, status, error) {
+            showAlert('Auto payment setting failed: ' + error, 'error');
+        }
+    });
+});
+
+// Enhanced Alert System
+(function() {
+    // 1) Create & append the alert container HTML
+    const alertContainer = document.createElement('div');
+    alertContainer.id = 'custom-alert';
+    alertContainer.className = 'custom-alert hidden';
+    alertContainer.innerHTML = `
+        <div id="custom-alert-message" class="custom-alert-text"></div>
+        <div class="custom-alert-buttons">
+            <button id="custom-alert-ok" class="custom-alert-button">OK</button>
+        </div>
+    `;
+    document.body.appendChild(alertContainer);
+
+    // 2) Inject the CSS styles
+    const alertStyles = document.createElement('style');
+    alertStyles.innerHTML = `
+        .custom-alert {
+            position: fixed;
+            top: 40px;
+            right: 20px;
+            z-index: 10000;
+            background-color: #2b9b2b;
+            color: #fff;
+            padding: 25px 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+            font-size: 16px;
+            font-weight: 500;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 300px;
+            max-width: 400px;
+            animation: alertSlideIn 0.3s ease-out;
+        }
+        .custom-alert.error { 
+            background-color: #e74c3c; 
+        }
+        .custom-alert.hidden { 
+            display: none; 
+        }
+        .custom-alert-text {
+            line-height: 1.5;
+            margin-bottom: 10px;
+        }
+        .custom-alert-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        .custom-alert-button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            background-color: #ffffff;
+            color: #2b9b2b;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            min-width: 70px;
+        }
+        .custom-alert-button:hover {
+            background-color: #f0f0f0;
+            transform: translateY(-1px);
+        }
+        .custom-alert.error .custom-alert-button { 
+            color: #e74c3c; 
+        }
+        .custom-alert-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            z-index: 9999;
+            display: none;
+        }
+        @keyframes alertSlideIn {
+            from { 
+                opacity: 0; 
+                transform: translate(-50%, -50%) scale(0.8); 
+            }
+            to { 
+                opacity: 1; 
+                transform: translate(-50%, -50%) scale(1); 
+            }
+        }
+    `;
+    document.head.appendChild(alertStyles);
+
+    // Create overlay
+    const overlay = document.createElement('div');
+    overlay.className = 'custom-alert-overlay';
+    overlay.id = 'custom-alert-overlay';
+    document.body.appendChild(overlay);
+
+    // 3) Grab references
+    const alertBox = document.getElementById('custom-alert');
+    const alertMsg = document.getElementById('custom-alert-message');
+    const alertOK = document.getElementById('custom-alert-ok');
+    const alertOverlay = document.getElementById('custom-alert-overlay');
+
+    let currentCallback = null;
+
+    // 4) Wire up OK button to hide alert
+    function hideAlert() {
+        alertBox.classList.add('hidden');
+        alertOverlay.style.display = 'none';
+        if (currentCallback && typeof currentCallback === 'function') {
+            currentCallback();
+            currentCallback = null;
+        }
+    }
+
+    alertOK.addEventListener('click', hideAlert);
+    alertOverlay.addEventListener('click', hideAlert);
+
+    // 5) Export showAlert globally
+    window.showAlert = function(message, type = 'success', callback = null) {
+        // Remove existing classes
+        alertBox.classList.remove('hidden', 'error');
+        
+        // Add error class if needed
+        if (type === 'error') {
+            alertBox.classList.add('error');
+        }
+        
+        // Set message
+        alertMsg.textContent = message;
+        
+        // Store callback
+        currentCallback = callback;
+        
+        // Show overlay and alert
+        alertOverlay.style.display = 'block';
+        alertBox.classList.remove('hidden');
+        
+        // Focus on OK button for keyboard accessibility
+        setTimeout(() => {
+            alertOK.focus();
+        }, 100);
+    };
+
+    // Allow closing with Escape key
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && !alertBox.classList.contains('hidden')) {
+            hideAlert();
+        }
+    });
+})();
+</script>
         <?php } ?>
 
         <?php
